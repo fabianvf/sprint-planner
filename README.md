@@ -93,9 +93,19 @@ Interactively create new issues with AI assistance:
 ```
 
 This will:
-- Create all new issues on GitHub
+- Create all new issues on GitHub (with duplicate detection)
 - Add selected existing issues to the project board
 - Add newly created issues to the project board
+- Automatically assign issues to the next sprint iteration
+- Handle failures gracefully and save progress after each operation
+
+**Features:**
+- **Duplicate Detection**: Checks for existing issues with the same title before creating
+- **Sprint Assignment**: Automatically assigns ALL issues to the next sprint (including existing/duplicate issues)
+- **Failure Handling**: Continues execution even if some operations fail
+- **Progress Saving**: Saves state after each issue creation to allow resume on failure
+- **Idempotent**: Can be run multiple times safely - won't recreate existing issues, but will ensure they're in the project and sprint
+- **Auto-archiving**: On successful completion, archives the sprint plan to `sprint_archive/<sprint_name>.yaml` and clears `sprint_plan.yaml` for the next sprint
 
 **Options:**
 - `--dry-run` - Preview what would be done without making changes
@@ -103,6 +113,19 @@ This will:
 - `--owner ORG` - Specify organization (default: konveyor)
 - `--skip-existing` - Don't add existing issues to project
 - `--skip-new` - Don't create new issues
+
+## Sprint Archiving
+
+When `sprint_executor.py` completes successfully (all issues created and added to project):
+1. The sprint plan is automatically archived to `sprint_archive/<sprint_name>.yaml`
+2. The main `sprint_plan.yaml` is cleared for the next sprint
+3. This prevents accidental re-execution and maintains a history of completed sprints
+
+To review archived sprints:
+```bash
+ls sprint_archive/
+cat sprint_archive/sprint_1.yaml
+```
 
 ## File Format
 
@@ -133,6 +156,8 @@ new_issues:
       - test
       - enhancement
     selected: true
+    state: created  # Added after creation
+    url: https://github.com/konveyor/editor-extensions/issues/789  # Added after creation
 ```
 
 ## Example Complete Workflow
@@ -221,6 +246,23 @@ export GITHUB_TOKEN="ghp_..."
 **Permission errors**
 - Ensure your GitHub token has `repo` and `project` scopes
 - Check you have write access to the repositories
+
+**Duplicate issues being created**
+- The tool checks for exact title matches before creating
+- If you see duplicates, check if titles differ slightly
+- Review `sprint_plan.yaml` - issues with `state: created` won't be recreated
+
+**Sprint assignment not working**
+- Ensure a sprint iteration exists in the project
+- Check that your token has project write permissions
+- The tool assigns to the next upcoming sprint (based on start date)
+- There's a short delay after adding to project before sprint assignment (retries 3 times)
+- Use `./debug_sprint_assignment.py <issue_url>` to test assignment for a specific issue
+
+**Failed issue creation**
+- Check `sprint_plan.yaml` for issues with `state: failed`
+- These can be edited and the executor run again
+- Common causes: invalid labels, repository permissions
 
 ## License
 
